@@ -1,0 +1,23 @@
+# Houdt het Supabase-project wakker: een gratis project pauzeert na een week zonder gebruik.
+# Vraagt elke dag de stand op, precies zoals een telefoon dat doet. De sleutel is de publieke sleutel uit index.html.
+name: Wakker houden
+on:
+  schedule:
+    - cron: '17 6 * * *'
+    - cron: '47 15 * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  stand:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Vraag de stand op
+        run: |
+          set -euo pipefail
+          html=$(curl -fsS https://raw.githubusercontent.com/${{ github.repository }}/main/index.html)
+          url=$(printf '%s' "$html" | grep -oE "const SUPA_URL = '[^']+'" | cut -d"'" -f2)
+          key=$(printf '%s' "$html" | grep -oE "const SUPA_KEY = '[^']+'" | cut -d"'" -f2)
+          antwoord=$(curl -fsS --retry 3 --retry-delay 10 -X POST "$url/rest/v1/rpc/stand" -H "apikey: $key" -H "Authorization: Bearer $key" -H 'Content-Type: application/json' -d '{}')
+          echo "$antwoord"
+          echo "$antwoord" | grep -q '"nu"'
