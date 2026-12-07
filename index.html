@@ -44,9 +44,9 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
   <h1>Lichtmoment van de lichtjestocht</h1>
   <p class="lead" id="m-when"></p>
   <div class="card">
-    <div class="stap"><b>1</b><span>Zet de helderheid van uw scherm op het hoogst.</span></div>
+    <div class="stap"><b>1</b><span>Zet de helderheid van je scherm op het hoogst.</span></div>
     <div class="stap"><b>2</b><span>Tik op Doe mee. Het scherm wordt eerst donker en telt af.</span></div>
-    <div class="stap"><b>3</b><span>Houd uw telefoon omhoog, met het scherm naar het plein.</span></div>
+    <div class="stap"><b>3</b><span>Houd je telefoon omhoog, met het scherm naar het plein.</span></div>
   </div>
   <button class="btn" id="go">Doe mee</button>
   <button class="btn ghost" id="lamp">Lampion voor onderweg</button>
@@ -261,7 +261,7 @@ async function peil(){
   renderLive();
 }
 function renderLive(){
-  const t = !LIVE_URL ? '' : liveOk === false ? 'Geen verbinding met de regie. Controleer uw internet.' : liveOk ? 'Verbonden met de regie.' : '';
+  const t = !LIVE_URL ? '' : liveOk === false ? 'Geen verbinding met de regie. Controleer je internet.' : liveOk ? 'Verbonden met de regie.' : '';
   $('m-live').textContent = t;
   if ($('g-stand')) $('g-stand').textContent = liveOk === false ? 'Geen verbinding met de database.' : !liveOk ? 'Verbinden.' : !liveStart ? 'Klaar. Er is nog niet gestart.' : now() < liveStart + (AANLOOP + SHOW)*1000 ? 'Gestart om ' + new Date(liveStart - offset).toLocaleTimeString('nl-NL') + '.' : 'De show is afgelopen. Zet klaar voor een nieuwe start.';
 }
@@ -347,7 +347,7 @@ function scene(){
   if (p.k === 'show') { const f = frame(p.s, st.C, group, seed); if (f.t) f.sub = st.rondes > 1 && p.ronde != null ? `Ronde ${p.ronde + 1} van ${st.rondes}` : ''; return f; }
   const adem = .05 + .025*Math.sin(Date.now()/1000*1.3);
   if (p.k === 'klaar') return {c: lit(st.C[0], .3), t:'Fijne feestdagen', klein:true};
-  if (p.k === 'regie') return {c: lit(st.C[0], adem), t:'Bijna', sub: liveOk === false ? 'Geen verbinding, controleer uw internet' : 'Wacht op het startsein', klein:true};
+  if (p.k === 'regie') return {c: lit(st.C[0], adem), t:'Bijna', sub: liveOk === false ? 'Geen verbinding, controleer je internet' : 'Wacht op het startsein', klein:true};
   const r = Math.max(0, p.rest);
   if (r > 3600) return {c: lit(st.C[0], adem), t: hhmm(st.start), sub: new Date(st.start).toLocaleDateString('nl-NL', {weekday:'long', day:'numeric', month:'long'}), klein:true};
   return {c: lit(st.C[0], adem), t: Math.floor(r/60) + ':' + pad(Math.floor(r % 60)), sub: p.eerst ? 'tot het lichtmoment' : 'tot de volgende ronde', klein:true};
