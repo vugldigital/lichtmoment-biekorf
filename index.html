@@ -114,8 +114,9 @@ ol.lijst{margin:0;padding-left:20px}ol.lijst li{margin-top:5px}
       <button class="btn" type="submit">Inloggen</button>
     </form>
     <div id="g-knoppen" class="hidden">
-      <p style="margin:0">Tik twee keer op Go. Vijf seconden later begint de show op elke telefoon die de pagina open heeft. De show loopt door tot je op Stop tikt, hooguit tien minuten.</p>
+      <p style="margin:0">Tik twee keer op Go. Vijf seconden later begint de show op elke telefoon die de pagina open heeft. De show loopt door. Tik op het laatste akkoord twee keer op Finale: vijf seconden later volgt op alle telefoons tegelijk het slot.</p>
       <button class="btn" id="g-go" style="min-height:96px;font-size:34px">Go</button>
+      <button class="btn hidden" id="g-fin" style="min-height:72px;font-size:24px">Finale</button>
       <button class="btn ghost" id="g-klaar">Stop en zet klaar</button>
       <p class="soft" id="g-stand" aria-live="polite"></p>
       <div class="plein" id="g-mee" aria-hidden="true"></div>
@@ -190,14 +191,16 @@ ol.lijst{margin:0;padding-left:20px}ol.lijst li{margin-top:5px}
 #light{position:fixed;inset:0;z-index:9;display:none;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(16px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom));background:#000;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 #light.on{display:flex}
 #glow{position:absolute;inset:0;background:#000}
+#sneeuw{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #l-mid{position:relative;margin-top:22vh;text-align:center;color:#fff;text-shadow:0 2px 14px #000}
 #l-text{margin:0;font-weight:700;font-size:min(42vw,30vh);line-height:1;font-variant-numeric:tabular-nums lining-nums}
-#l-text.klein{font-size:min(17vw,12vh)}
+#l-text.klein{font-size:min(14.5vw,12vh)}
 #l-sub{margin:10px 0 0;font-size:18px;font-weight:500}
 #l-close{position:relative;background:#000000a6;color:#fff;border:1px solid #ffffff59;border-radius:999px;min-height:46px;padding:8px 20px;font-size:15px;font-weight:500}
 </style>
 <div id="light" role="dialog" aria-label="Licht">
   <div id="glow"></div>
+  <canvas id="sneeuw" aria-hidden="true"></canvas>
   <div id="l-mid"><p id="l-text"></p><p id="l-sub"></p></div>
   <button id="l-close">Sluit</button>
 </div>
@@ -217,6 +220,7 @@ const AANLOOP = 5;              // seconden tussen het startsein en het begin va
 // ---------------------------------------------------------------------------------------------------
 const PALET = ['ffc046','ff5a36','2bdc8c','2fc4e6','ffffff','ff5fa2','a98bff'];
 const LEAD = 10, SHOW = 100, GAP = 300, LOOP = 120;
+const FIN = 5, SLOT = 34;        // finale: vijf seconden na het teken van de regie begint het slot van 34 s (slotknal, kleurenrace, kaarslicht, uit)
 const DUUR = 600, RONDJE = 58;   // live loopt de show door tot de regie stopt, hooguit tien minuten; daarna herhaalt een rondje van 58 s zonder witte flitsen
 const FASEN = [[-10,'Aftellen'],[0,'Knal'],[3,'Adem'],[11,'Kleurgolf'],[23,'Donker'],[25,'Kerstlichtjes'],[37,'Alles wordt wit'],[42,'Hartslag'],[52,'Rondje door de groepen'],[57,'Wissel'],[62,'Stilte'],[66,'Slotknal'],[68,'Kleurenrace'],[76,'Kaarslicht'],[96,'Uit']];
 const $ = id => document.getElementById(id);
@@ -269,7 +273,7 @@ function renderKlok(){
 }
 
 // ---------- Live startsein: elke telefoon vraagt om de twee seconden of de regie al gestart heeft ----------
-let liveStart = null, liveOk = null, liveMis = 0, peilt = false, token = null, tokenTijd = 0;
+let liveStart = null, liveEind = null, liveOk = null, liveMis = 0, peilt = false, token = null, tokenTijd = 0;
 const kop = t => ({'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + (t || SUPA_KEY), 'Content-Type': 'application/json'});
 async function peil(){
   if (!LIVE_URL || peilt || document.visibilityState !== 'visible') return;      // nooit twee vragen tegelijk per telefoon
@@ -280,7 +284,7 @@ async function peil(){
     const r = await fetch(SUPA_URL + '/rest/v1/rpc/stand', {method:'POST', headers: kop(), body:'{}', cache:'no-store', signal: stop ? stop.signal : undefined});
     const b = Date.now();
     if (!r.ok) throw 0;
-    const v = await r.json(); liveStart = typeof v.start === 'number' && v.start > 0 ? v.start : null; liveOk = true; liveMis = 0;
+    const v = await r.json(); liveStart = typeof v.start === 'number' && v.start > 0 ? v.start : null; liveEind = liveStart && typeof v.eind === 'number' && v.eind >= liveStart ? v.eind : null; liveOk = true; liveMis = 0;
     if (typeof v.nu === 'number' && b - a < 5000) {            // servertijd in ms: de klokfout ligt tussen nu-b en nu-a
       const lo = Math.max(sLo, v.nu - b), hi = Math.min(sHi, v.nu - a);
       if (lo > hi) { sLo = v.nu - b; sHi = v.nu - a; sN = 1; } else { sLo = lo; sHi = hi; sN++; }
@@ -290,12 +294,13 @@ async function peil(){
   clearTimeout(klok); peilt = false;
   renderLive();
 }
-const loopt = () => !!liveStart && now() < liveStart + (AANLOOP + DUUR)*1000;
+const loopt = () => !!liveStart && now() < (liveEind ? liveEind + (FIN + SLOT)*1000 : liveStart + (AANLOOP + DUUR)*1000);
 function renderLive(){
   const t = !LIVE_URL ? '' : liveOk === false ? 'Geen verbinding met de regie. Controleer je internet.' : liveOk ? 'Verbonden met de regie.' : '';
   $('m-live').textContent = t;
   if ($('g-go')) { const l = loopt(), k = $('g-go'); k.classList.toggle('loopt', l); k.setAttribute('aria-disabled', l ? 'true' : 'false'); if (l) k.textContent = 'Loopt'; else if (k.textContent === 'Loopt') k.textContent = 'Go'; }
-  if ($('g-stand')) $('g-stand').textContent = liveOk === false ? 'Geen verbinding met de database.' : !liveOk ? 'Verbinden.' : !liveStart ? 'Klaar. Er is nog niet gestart.' : now() < liveStart + (AANLOOP + DUUR)*1000 ? 'Gestart om ' + new Date(liveStart - offset).toLocaleTimeString('nl-NL') + '.' : 'De show is afgelopen. Zet klaar voor een nieuwe start.';
+  if ($('g-fin')) { const k = $('g-fin'); k.classList.toggle('hidden', !loopt()); k.classList.toggle('loopt', !!liveEind); if (liveEind) k.textContent = 'Finale loopt'; else if (k.textContent !== 'Nog een keer') k.textContent = 'Finale'; }
+  if ($('g-stand')) $('g-stand').textContent = liveOk === false ? 'Geen verbinding met de database.' : !liveOk ? 'Verbinden.' : !liveStart ? 'Klaar. Er is nog niet gestart.' : loopt() ? 'Gestart om ' + new Date(liveStart - offset).toLocaleTimeString('nl-NL') + '.' : 'De show is afgelopen. Zet klaar voor een nieuwe start.';
 }
 
 // ---------- Instellingen: uit de link (#t1915-r4-ffc046-2fc4e6) of anders de vaste planning ----------
@@ -325,6 +330,7 @@ function pos(st){
   if (st.live) {
     if (!liveStart) return gezien ? {k:'klaar'} : {k:'regie'};      // na Stop: wie de show zag krijgt het slotscherm, wie nieuw binnenkomt wacht
     const s = (n - liveStart)/1000 - AANLOOP;
+    if (liveEind) { const f = (n - liveEind)/1000 - FIN; if (f >= SLOT) return {k:'klaar'}; if (f >= 0) { gezien = true; return {k:'show', s: 66 + f}; } }
     if (s >= 0 && s < DUUR) gezien = true;
     return s < -LEAD ? {k:'wacht', rest:-s, eerst:true} : s < DUUR ? {k:'show', s} : {k:'klaar'};
   }
@@ -374,6 +380,26 @@ function fase(s){ let f = ''; for (const [t, n] of FASEN) if (s >= t) f = n; ret
 // ---------- Deelnemer ----------
 let mode = null, raf = 0, wake = null, cur = [0,0,0], last = 0, closeArmed = 0;
 async function keepAwake(){ try { wake = await navigator.wakeLock.request('screen'); } catch(e) { wake = null; } }
+const NACHT = [0, 46, 56];
+// Sneeuw op het slotbeeld: de vlokken beginnen bovenaan en vullen het scherm langzaam naar beneden
+let vlok = null, sneeuwT = 0;
+function snow(aan, ts){
+  const cv = $('sneeuw');
+  if (!aan) { if (sneeuwT) { sneeuwT = 0; cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); } return; }
+  const d = Math.min(2, window.devicePixelRatio || 1), w = Math.round(cv.clientWidth*d), h = Math.round(cv.clientHeight*d);
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  if (!sneeuwT) sneeuwT = ts || 1;
+  if (!vlok) vlok = Array.from({length: 110}, (_, i) => { const r = k => { const x = Math.sin(i*127.1 + k*311.7)*43758.5453; return x - Math.floor(x); }; return {x: r(1), v: .05 + .07*r(2), r: 1 + 2.4*r(3)*r(3), t0: 9*r(4), ph: 6.28*r(5), zw: .012 + .02*r(6)}; });
+  const t = calm ? 60 : (ts - sneeuwT)/1000, g = cv.getContext('2d');
+  g.clearRect(0, 0, w, h); g.fillStyle = '#fff';
+  for (const v of vlok) {
+    const a = t - v.t0; if (a < 0) continue;
+    const y = ((a*v.v) % 1.08) - .04, x = v.x + v.zw*Math.sin(a*.9 + v.ph);
+    g.globalAlpha = .45 + .5*(v.r/3.4);
+    g.beginPath(); g.arc(x*w, y*h, v.r*d, 0, 6.2832); g.fill();
+  }
+  g.globalAlpha = 1;
+}
 function scene(){
   const st = ST;
   if (mode === 'test') { const n = now(), f = (n % 1000)/1000; return {c: lit(W, .06 + .94*Math.exp(-f*9)), t: pad(new Date(n).getSeconds()), sub:'Synchroon-test'}; }
@@ -381,7 +407,7 @@ function scene(){
   const p = pos(st);
   if (p.k === 'show') { const f = frame(p.s, st.C, group, seed); if (f.t) f.sub = st.rondes > 1 && p.ronde != null ? `Ronde ${p.ronde + 1} van ${st.rondes}` : ''; return f; }
   const adem = .05 + .025*Math.sin(Date.now()/1000*1.3);
-  if (p.k === 'klaar') return {c: lit(st.C[0], .3), t:'Fijne feestdagen', klein:true};
+  if (p.k === 'klaar') return {c: NACHT, t:'Fijne feestdagen!', klein:true, sneeuw:true};
   if (p.k === 'regie') return {c: lit(st.C[0], adem), t:'Bijna', sub: liveOk === false ? 'Geen verbinding, controleer je internet' : 'Wacht op het startsein. Zet je helderheid omhoog.', klein:true};
   const r = Math.max(0, p.rest);
   if (r > 3600) return {c: lit(st.C[0], adem), t: hhmm(st.start), sub: new Date(st.start).toLocaleDateString('nl-NL', {weekday:'long', day:'numeric', month:'long'}), klein:true};
@@ -398,6 +424,7 @@ function paint(ts){
   T.classList.toggle('klein', !!f.klein);
   const S = $('l-sub'), sub = f.sub || '';
   if (S.textContent !== sub) S.textContent = sub;
+  snow(!!f.sneeuw, ts);
 }
 function openLight(m){
   mode = m; settings(); cur = [0,0,0]; last = 0; closeArmed = 0;
@@ -446,14 +473,15 @@ function plein(ts){
     c.el.style.backgroundColor = `rgb(${f.c[0] | 0},${f.c[1] | 0},${f.c[2] | 0})`;
   }
   // Meelopen: dit tonen de telefoons op het plein nu, uit dezelfde klok en dezelfde show
-  const ls = loopt() ? (now() - liveStart)/1000 - AANLOOP : null, LC = PLAN.kleuren.map(rgb);
+  let ls = loopt() ? (now() - liveStart)/1000 - AANLOOP : null, fin = null; const LC = PLAN.kleuren.map(rgb);
+  if (ls != null && liveEind) { fin = (now() - liveEind)/1000 - FIN; if (fin >= 0) ls = 66 + fin; }
   for (const c of mee) {
     const f = ls == null ? {c: lit(LC[0], .1)} : frame(ls, LC, c.sd % 4, c.sd);
     c.el.style.backgroundColor = `rgb(${f.c[0] | 0},${f.c[1] | 0},${f.c[2] | 0})`;
   }
-  const gf = ls == null ? 'Hier loopt straks mee wat de telefoons tonen.' : ls < 0 ? `Telefoons tellen af, nog ${Math.ceil(-ls)}` : ls < SHOW ? `${fase(ls)} · ${Math.floor(ls)} van ${SHOW} s` : `Loopt door · ${Math.floor(ls/60)}:${pad(Math.floor(ls % 60))} · stopt vanzelf na ${DUUR/60} minuten`;
+  const gf = ls == null ? 'Hier loopt straks mee wat de telefoons tonen.' : fin != null && fin < 0 ? `Finale begint over ${Math.ceil(-fin)}` : fin != null ? `Finale: ${fase(ls)} · nog ${Math.ceil(SLOT - fin)} s` : ls < 0 ? `Telefoons tellen af, nog ${Math.ceil(-ls)}` : ls < SHOW ? `${fase(ls)} · ${Math.floor(ls)} van ${SHOW} s` : `Loopt door · ${Math.floor(ls/60)}:${pad(Math.floor(ls % 60))} · stopt vanzelf na ${DUUR/60} minuten`;
   if ($('g-fase').textContent !== gf) $('g-fase').textContent = gf;
-  $('g-bar').style.width = (ls == null ? 0 : clamp(ls/SHOW)*100) + '%';
+  $('g-bar').style.width = (ls == null ? 0 : fin != null && fin >= 0 ? clamp(fin/SLOT)*100 : clamp(ls/SHOW)*100) + '%';
   $('r-phase').textContent = s == null ? 'Zo ziet het plein eruit met 32 telefoons.' : s < 0 ? `Aftellen, nog ${Math.ceil(-s)}` : `${fase(s)} · ${Math.floor(s)} van ${SHOW} s`;
   $('r-bar').style.width = (s == null ? 0 : clamp(s/SHOW)*100) + '%';
   $('demo').textContent = demoAt ? 'Stop' : 'Speel af';
@@ -498,7 +526,9 @@ if (LIVE_URL) {
       const r = await fetch(SUPA_URL + '/rest/v1/rpc/' + fn, {method:'POST', headers: kop(token), body:'{}'});
       if (r.status === 401 || r.status === 403) { $('g-fout').textContent = 'Dit account mag niet starten. Log opnieuw in als beheerder.'; }
       else if (!r.ok) $('g-fout').textContent = 'Het is niet gelukt (fout ' + r.status + '). Er is niets veranderd. Probeer het opnieuw.';
-      else { if (fn === 'go') { const t = await r.json().catch(() => null); if (typeof t === 'number') liveStart = t; } else liveStart = null; liveOk = true; renderLive(); }
+      else { const t = fn === 'klaar' ? null : await r.json().catch(() => null);
+        if (fn === 'go') { if (typeof t === 'number') liveStart = t; liveEind = null; } else if (fn === 'finale') { if (typeof t === 'number') liveEind = t; } else liveStart = liveEind = null;
+        liveOk = true; renderLive(); }
     } catch(e) { $('g-fout').textContent = e === 401 || e === 400 ? 'Je bent uitgelogd. Log opnieuw in.' : 'Geen verbinding. Er is niets gestart.'; if (e === 401 || e === 400) toon(false); }
     peil();
   }
@@ -507,6 +537,13 @@ if (LIVE_URL) {
     if (Date.now() - gewapend < 3000) { gewapend = 0; $('g-go').textContent = 'Go'; return zet('go'); }
     gewapend = Date.now(); $('g-go').textContent = 'Nog een keer';
     setTimeout(() => { if (gewapend && Date.now() - gewapend >= 2900) { gewapend = 0; $('g-go').textContent = 'Go'; } }, 3000);
+  });
+  let finKlaar = 0;
+  $('g-fin').addEventListener('click', () => {
+    if (liveEind || !loopt()) return;
+    if (Date.now() - finKlaar < 3000) { finKlaar = 0; return zet('finale'); }
+    finKlaar = Date.now(); $('g-fin').textContent = 'Nog een keer';
+    setTimeout(() => { if (finKlaar && Date.now() - finKlaar >= 2900) { finKlaar = 0; renderLive(); } }, 3000);
   });
   $('g-klaar').addEventListener('click', () => zet('klaar'));
   peil(); setInterval(peil, 2000);
