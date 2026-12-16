@@ -101,7 +101,7 @@ ol.lijst{margin:0;padding-left:20px}ol.lijst li{margin-top:5px}
 </style>
 <main class="wrap hidden" id="v-regie">
   <h1>Regie van het lichtmoment</h1>
-  <p class="lead" id="r-plan"></p>
+  <p class="lead hidden" id="r-plan"></p>
 
   <section class="card hidden" id="g-blok">
     <h2>Startsein</h2>
@@ -126,7 +126,7 @@ ol.lijst{margin:0;padding-left:20px}ol.lijst li{margin-top:5px}
     <p class="soft" id="g-fout" aria-live="assertive"></p>
   </section>
 
-  <section class="card">
+  <section class="card hidden">
     <h2>Starttijd</h2>
     <div class="row">
       <button class="btn ghost" data-plus="2">+2 min</button>
@@ -137,19 +137,19 @@ ol.lijst{margin:0;padding-left:20px}ol.lijst li{margin-top:5px}
     <p class="soft">De starttijd geldt voor vandaag. De code op de kaart volgt de vaste planning. Loopt het uit, deel dan de link hieronder met een latere tijd.</p>
   </section>
 
-  <section class="card">
+  <section class="card hidden">
     <h2>Aantal keer</h2>
     <p class="soft" style="margin:0 0 10px">Standaard één gezamenlijk lichtmoment. Met een extra ronde begint de show vijf minuten later vanzelf nog een keer, als reserve.</p>
     <div class="step"><button id="r-min" aria-label="Een ronde minder">−</button><output id="r-n">1</output><button id="r-plus" aria-label="Een ronde meer">+</button><span class="soft" id="r-tijden"></span></div>
   </section>
 
-  <section class="card">
+  <section class="card hidden">
     <h2>Kleuren</h2>
     <p class="soft" style="margin:0 0 10px">Tik om een kleur aan of uit te zetten. De volgorde van tikken is de volgorde in de show, nummer 1 is de hoofdkleur.</p>
     <div class="sw" id="sw"></div>
   </section>
 
-  <section class="card">
+  <section class="card hidden">
     <h2>Link voor deelnemers</h2>
     <div class="link" id="share"></div>
     <div class="row">
@@ -175,7 +175,7 @@ ol.lijst{margin:0;padding-left:20px}ol.lijst li{margin-top:5px}
     <p class="soft" id="r-klok" aria-live="polite"></p>
   </section>
 
-  <section class="card">
+  <section class="card hidden">
     <h2>Op de avond</h2>
     <ol class="lijst">
       <li>Laat iedereen de pagina openen zodra de stoet terug is op het schoolplein, en op Doe mee tikken.</li>
